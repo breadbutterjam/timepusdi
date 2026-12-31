@@ -399,7 +399,7 @@
 
   @media (max-width: 480px) {
     /* .ytd-toggle { position: static; margin-bottom: 12px; } */
-    .ytd-toggle { top: 7px; right: 8px; }
+    .ytd-toggle { top: 7px; right: 40px; }
     
   }
 
@@ -744,11 +744,12 @@
 
   .sort-toggle {
     display: flex;
-    justify-content: flex-start;
+    justify-content: space-between;
+    align-items: center;
     margin-bottom: 10px;
   }
 
-  .sort-toggle button {
+  .sort-toggle button:not(.chrome-toggle) {
     background: none;
     border: none;
     padding: 0;
@@ -760,7 +761,7 @@
     cursor: pointer;
   }
 
-  .sort-toggle button:hover { color: var(--cream); }
+  .sort-toggle button:not(.chrome-toggle):hover { color: var(--cream); }
 
   .spine { position: relative; padding-left: 26px; }
 
@@ -1035,6 +1036,61 @@
       gap: 8px;
     }
   }
+
+  /* ============================================================
+     COLLAPSE TOGGLE (+ / −) — icon only
+     Desktop: right-aligned row under the masthead line; hides module nav,
+     year chips and month summary. Mobile (<=480px): icon lives inside each
+     .hero; hides hero contents and month summary.
+     ============================================================ */
+  .chrome-toggle {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; padding: 0;
+    background: transparent; color: var(--cream-soft, currentColor);
+    border: 1px solid var(--hairline-navy); border-radius: 4px;
+    cursor: pointer; opacity: 0.8;
+  }
+  .chrome-toggle:hover { opacity: 1; }
+  .chrome-toggle svg { width: 12px; height: 12px; display: block; }
+  .chrome-toggle .v { display: none; }                 /* vertical bar of "+" */
+  body.chrome-collapsed .chrome-toggle .v { display: inline; }
+
+  /* Desktop: icon shares the row with the module buttons */
+  .nav-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .nav-row .module-nav { margin-bottom: 0; }
+  .nav-row > .chrome-toggle { flex: none; }
+  .hero .chrome-toggle,
+  .sort-toggle .chrome-toggle { display: none; }
+
+  body.chrome-collapsed #moduleNav,
+  body.chrome-collapsed .month-summary { display: none !important; }
+
+  @media (min-width: 481px) {
+    /* year chips and hero hide on desktop/tablet only */
+    body.chrome-collapsed .module-head,
+    body.chrome-collapsed .hero { display: none !important; }
+
+    /* Travel & Movies (have a sort link): when collapsed, lift the icon out of the flow
+       and park it at the right end of the sort-link row. No `top` is set, so it stays at
+       its natural spot just under the masthead, where that row now starts. */
+    .page { position: relative; }
+    body.chrome-collapsed:has(.module.active.has-sort-row) .nav-row {
+      position: absolute; right: 24px; margin: -4px 0 0;   /* -4px centres the 22px icon on the 14px link */
+    }
+  }
+
+  @media (max-width: 480px) {
+    .nav-row { display: none; }
+    .hero .chrome-toggle {
+      display: inline-flex; position: absolute; right: 8px; top: 8px; z-index: 2;
+      color: var(--ink); border-color: rgba(0,0,0,0.25);
+    }
+    body.chrome-collapsed .hero > *:not(.chrome-toggle) { display: none !important; }
+    body.chrome-collapsed .hero { min-height: 0; padding: 0; height: 38px; }
+    /* Travel & Movies: when collapsed the hero goes away and the icon joins the sort-link row */
+    body.chrome-collapsed .module.has-sort-row .hero { display: none !important; }
+    body.chrome-collapsed .sort-toggle .chrome-toggle { display: inline-flex; }
+  }
 </style>
 </head>
 <body>
@@ -1064,6 +1120,8 @@
 
     
   </div>
+
+  <div class="nav-row">
   <nav class="module-nav" id="moduleNav">
       <button data-section="travel">Travel</button>
       <button data-section="movies">Movies</button>
@@ -1071,6 +1129,8 @@
       <button data-section="books">Books</button>
       <button data-section="cities">Cities</button>
   </nav>
+  <button type="button" class="chrome-toggle " aria-label="Collapse or expand header" title="Collapse / expand" aria-expanded="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 6h8"/><path class="v" d="M6 2v8"/></svg></button>
+  </div>
 
   <!-- ============================================================
        TRAVEL & STAYS
@@ -1125,8 +1185,7 @@
 
     <div class="ledger">
       <div class="sort-toggle">
-        <!-- <button type="button" id="tripSortToggle">Switch to oldest first</button> -->
-        <button type="button" id="tripSortToggle">show most recent last</button>
+        <button type="button" id="tripSortToggle">Switch to oldest first</button>
       </div>
       <div id="tripSpine"></div>
     </div>
@@ -1237,8 +1296,7 @@
     <div class="ledger">
       <!-- <p class="ledger-heading">Screenings this year</p> -->
       <div class="sort-toggle">
-        <button type="button" id="movieSortToggle">show most recent last</button>
-        <!-- <button type="button" id="movieSortToggle">Switch to oldest first</button> -->
+        <button type="button" id="movieSortToggle">Switch to oldest first</button>
       </div>
       <div id="movieSpine"></div>
     </div>
@@ -1746,8 +1804,7 @@
 
   document.getElementById('tripSortToggle').addEventListener('click', () => {
     tripSortDesc = !tripSortDesc;
-    document.getElementById('tripSortToggle').textContent = tripSortDesc ? 'show most recent last' : 'show most recent first';
-    // document.getElementById('tripSortToggle').textContent = tripSortDesc ? 'Switch to oldest first' : 'Switch to newest first';
+    document.getElementById('tripSortToggle').textContent = tripSortDesc ? 'Switch to oldest first' : 'Switch to newest first';
     renderTravel();
   });
 
@@ -2306,8 +2363,7 @@
 
   document.getElementById('movieSortToggle').addEventListener('click', () => {
     movieSortDesc = !movieSortDesc;
-    document.getElementById('movieSortToggle').textContent = movieSortDesc ? 'show most recent last' : 'show most recent first';
-    // document.getElementById('movieSortToggle').textContent = movieSortDesc ? 'Switch to oldest first' : 'Switch to newest first';
+    document.getElementById('movieSortToggle').textContent = movieSortDesc ? 'Switch to oldest first' : 'Switch to newest first';
     renderMovies();
   });
 
@@ -2440,8 +2496,20 @@
     movies: { label: 'Movies', icon: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="12" height="8" rx="1"/><path d="M2 6l2-3h3l-2 3M7 6l2-3h3l-2 3"/></svg>' },
   };
 
+  // Size each independent scroller to the space actually left in the viewport,
+  // so it re-fits when the header collapses/expands or the window resizes.
+  function fitScrollers() {
+    ['tripSpine', 'movieSpine', 'carsGrid', 'stateGroups'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el || !el.offsetParent) return;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      el.style.maxHeight = Math.max(200, window.innerHeight - top - 16) + 'px';
+    });
+  }
+
   function showSection(name) {
     document.querySelectorAll('.module').forEach(m => m.classList.toggle('active', m.id === name));
+    requestAnimationFrame(fitScrollers);
     document.querySelectorAll('#moduleNav button').forEach(b => b.classList.toggle('active', b.dataset.section === name));
 
     const meta = SECTION_META[name];
@@ -2478,6 +2546,30 @@
   }
 
   init();
+
+// ---- Collapse toggle (+/−) ----
+(function(){
+  const hbtn = document.querySelector('.chrome-toggle');
+  document.querySelectorAll('.hero').forEach(h => {
+    const b = hbtn.cloneNode(true); h.appendChild(b);
+  });
+  document.querySelectorAll('.sort-toggle').forEach(r => {
+    r.appendChild(hbtn.cloneNode(true));
+    const mod = r.closest('.module'); if (mod) mod.classList.add('has-sort-row');
+  });
+  const all = document.querySelectorAll('.chrome-toggle');
+  function set(c){
+    document.body.classList.toggle('chrome-collapsed', c);
+    all.forEach(b => b.setAttribute('aria-expanded', String(!c)));
+    requestAnimationFrame(fitScrollers);
+  }
+  let fitQueued = false;
+  const queueFit = () => { if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fitScrollers(); }); };
+  window.addEventListener('resize', queueFit);
+  if (window.ResizeObserver) new ResizeObserver(queueFit).observe(document.querySelector('.page'));
+  queueFit();
+  all.forEach(b => b.addEventListener('click', () => set(!document.body.classList.contains('chrome-collapsed'))));
+})();
 </script>
 
 </body>
