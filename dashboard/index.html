@@ -749,7 +749,7 @@
     margin-bottom: 10px;
   }
 
-  .sort-toggle button:not(.chrome-toggle) {
+  .sort-toggle > button:not(.chrome-toggle) {
     background: none;
     border: none;
     padding: 0;
@@ -761,7 +761,7 @@
     cursor: pointer;
   }
 
-  .sort-toggle button:not(.chrome-toggle):hover { color: var(--cream); }
+  .sort-toggle > button:not(.chrome-toggle):hover { color: var(--cream); }
 
   .spine { position: relative; padding-left: 26px; }
 
@@ -1075,8 +1075,9 @@
        its natural spot just under the masthead, where that row now starts. */
     .page { position: relative; }
     body.chrome-collapsed:has(.module.active.has-sort-row) .nav-row {
-      position: absolute; right: 24px; margin: -4px 0 0;   /* -4px centres the 22px icon on the 14px link */
+      position: absolute; right: 24px; margin: 0;           /* row is 22px tall, same as the icon */
     }
+    body.chrome-collapsed:has(.module.active.has-sort-row) .sort-toggle { padding-right: 28px; }  /* keep clear of the icon */
   }
 
   @media (max-width: 480px) {
@@ -1090,6 +1091,49 @@
     /* Travel & Movies: when collapsed the hero goes away and the icon joins the sort-link row */
     body.chrome-collapsed .module.has-sort-row .hero { display: none !important; }
     body.chrome-collapsed .sort-toggle .chrome-toggle { display: inline-flex; }
+  }
+
+  /* ============================================================
+     SEARCH — magnifier opens an input (search + cancel icons).
+     Filters only the list that is currently on screen.
+     ============================================================ */
+  .search-hide { display: none !important; }
+  .list-tools { display: flex; justify-content: flex-end; align-items: center; margin-top: 24px; margin-bottom: 10px; }
+  .list-tools + * { margin-top: 0 !important; }
+  .search-box { display: flex; align-items: center; margin-left: auto; height: 22px; }
+  .search-open, .search-go, .search-cancel {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 0; background: none; border: none; cursor: pointer;
+    color: var(--cream-soft);
+  }
+  .search-open { width: 22px; height: 22px; border: 1px solid var(--hairline-navy); border-radius: 4px; }
+  .search-open:hover { color: var(--cream); border-color: var(--brass); }
+  .search-open svg, .search-go svg, .search-cancel svg { width: 13px; height: 13px; display: block; }
+  .search-field {
+    display: none; align-items: center; height: 22px;
+    border: 1px solid var(--hairline-navy); border-radius: 4px;
+    background: rgba(237, 230, 211, 0.05);
+  }
+  .search-field:focus-within { border-color: var(--brass); }
+  .search-box.open .search-field { display: flex; }
+  .search-box.open .search-open { display: none; }
+  .search-go, .search-cancel { width: 24px; height: 20px; }
+  .search-go:hover, .search-cancel:hover { color: var(--cream); }
+  .search-input {
+    width: 170px; min-width: 0; padding: 0 2px;
+    background: none; border: none; outline: none;
+    color: var(--cream); font-family: var(--font-mono); font-size: 12px;
+  }
+  .search-input::placeholder { color: var(--cream-soft); opacity: 0.6; }
+  .sort-toggle .chrome-toggle { margin-left: 6px; }
+  .search-empty { font-family: var(--font-mono); font-size: 12px; color: var(--cream-soft); margin: 12px 0; }
+
+  @media (max-width: 480px) {
+    .search-box.open { flex: 1; }
+    .search-box.open .search-field { flex: 1; height: 30px; }
+    .search-input { flex: 1; width: auto; font-size: 16px; }   /* 16px stops iOS Safari zooming on focus */
+    /* while searching, the sort link gives its room to the input */
+    .sort-toggle:has(.search-box.open) > button:not(.chrome-toggle) { display: none; }
   }
 </style>
 </head>
@@ -2546,6 +2590,100 @@
   }
 
   init();
+
+// ---- Search: filters only what is currently rendered in the active list ----
+(function(){
+  const ICON_SEARCH = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="6.8" cy="6.8" r="4.3"/><path d="M10.2 10.2L14 14"/></svg>';
+  const ICON_CLOSE  = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>';
+
+  function setupSearch({ listId, itemSel, groupSel, host }) {
+    const list = document.getElementById(listId);
+    if (!list) return;
+    let row = host ? document.querySelector(host) : null;
+    if (!row) {                                   // modules without a sort row get their own, just above the list
+      row = document.createElement('div');
+      row.className = 'list-tools';
+      list.parentNode.insertBefore(row, list);
+    }
+    const box = document.createElement('div');
+    box.className = 'search-box';
+    box.innerHTML =
+      `<button type="button" class="search-open" aria-label="Search" title="Search">${ICON_SEARCH}</button>
+       <div class="search-field" role="search">
+         <button type="button" class="search-go" aria-label="Search">${ICON_SEARCH}</button>
+         <input type="text" class="search-input" placeholder="Search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search this list">
+         <button type="button" class="search-cancel" aria-label="Cancel search">${ICON_CLOSE}</button>
+       </div>`;
+    row.appendChild(box);
+
+    const empty = document.createElement('p');
+    empty.className = 'search-empty';
+    empty.textContent = 'No matches';
+    empty.hidden = true;
+    list.after(empty);
+
+    const input = box.querySelector('.search-input');
+
+    function apply() {
+      const terms = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+      let shown = 0;
+      const matches = (el, extra) => {
+        const text = (el.textContent + ' ' + (extra || '')).toLowerCase();
+        return terms.every(t => text.includes(t));
+      };
+      if (groupSel) {                              // grouped list (Cities): the group name is searchable too
+        list.querySelectorAll(groupSel).forEach(g => {
+          const nameEl = g.querySelector('.state-name');
+          const name = nameEl ? nameEl.textContent : '';
+          let any = false;
+          g.querySelectorAll(itemSel).forEach(it => {
+            const ok = !terms.length || matches(it, name);
+            it.classList.toggle('search-hide', !ok);
+            if (ok) { any = true; shown++; }
+          });
+          g.classList.toggle('search-hide', !any);
+        });
+      } else {
+        list.querySelectorAll(itemSel).forEach(it => {
+          const ok = !terms.length || matches(it);
+          it.classList.toggle('search-hide', !ok);
+          if (ok) shown++;
+        });
+      }
+      empty.hidden = !(terms.length && shown === 0);
+    }
+
+    function cancel() {
+      input.value = '';
+      apply();
+      box.classList.remove('open');
+      input.blur();
+    }
+
+    box.querySelector('.search-open').addEventListener('click', () => {
+      box.classList.add('open');
+      input.focus();
+    });
+    box.querySelector('.search-go').addEventListener('click', () => {
+      if (input.value.trim()) input.blur(); else input.focus();   // blur just dismisses the phone keyboard
+    });
+    box.querySelector('.search-cancel').addEventListener('click', cancel);
+    input.addEventListener('input', apply);
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Escape') cancel();
+      else if (e.key === 'Enter') input.blur();
+    });
+
+    // Year / YTD / theatre / sort changes re-render the list: re-apply the current query to the new rows
+    new MutationObserver(() => { if (input.value.trim()) apply(); }).observe(list, { childList: true });
+  }
+
+  setupSearch({ listId: 'tripSpine',   itemSel: '.trip-entry',  host: '#travel .sort-toggle' });
+  setupSearch({ listId: 'movieSpine',  itemSel: '.movie-entry, .movie-entry-poster', host: '#movies .sort-toggle' });
+  setupSearch({ listId: 'carsGrid',    itemSel: '.car-card' });
+  setupSearch({ listId: 'booksList',   itemSel: '.book-row' });
+  setupSearch({ listId: 'stateGroups', itemSel: '.city-card', groupSel: '.state-group, .passed-through' });
+})();
 
 // ---- Collapse toggle (+/−) ----
 (function(){
